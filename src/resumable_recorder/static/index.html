@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Resumable Recorder</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="js/app.js"></script>
+  </head>
+  <body>
+    <main class="page">
+      <header class="page-head">
+        <h1>Resumable Recorder</h1>
+        <p class="lede">
+          Audio is saved on this device in short pieces and uploaded while you record.
+          Close the tab or lose the connection and nothing is lost.
+        </p>
+      </header>
+
+      <section class="card recorder" aria-label="Recorder">
+        <button id="record" class="record" type="button" aria-pressed="false" disabled>
+          <span class="record-icon" aria-hidden="true"></span>
+          <span id="record-label" class="record-label">Record</span>
+        </button>
+
+        <div id="timer" class="timer" aria-live="off">0:00</div>
+
+        <div class="meter" role="presentation">
+          <div id="meter-fill" class="meter-fill"></div>
+        </div>
+
+        <dl class="stats">
+          <div><dt>Recorded</dt><dd id="stat-recorded">0</dd></div>
+          <div><dt>Uploaded</dt><dd id="stat-uploaded">0</dd></div>
+          <div><dt>Pending</dt><dd id="stat-pending">0</dd></div>
+        </dl>
+
+        <div id="status" class="status" data-state="idle" role="status" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="status-text">Ready to record.</span>
+        </div>
+
+        <p id="notice" class="notice" hidden></p>
+
+        <label class="setting">
+          Piece length
+          <select id="timeslice">
+            <option value="2">2 s</option>
+            <option value="5">5 s</option>
+            <option value="10" selected>10 s</option>
+            <option value="30">30 s</option>
+            <option value="60">60 s</option>
+          </select>
+        </label>
+      </section>
+
+      <section class="card" aria-labelledby="sessions-title">
+        <div class="section-head">
+          <h2 id="sessions-title">Sessions</h2>
+          <button id="refresh" class="link-button" type="button">Refresh</button>
+        </div>
+        <ul id="sessions" class="sessions"></ul>
+      </section>
+    </main>
+  </body>
+</html>

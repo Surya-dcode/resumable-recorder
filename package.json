@@ -1,0 +1,9 @@
+{
+  "name": "resumable-recorder-web",
+  "private": true,
+  "description": "Browser code for resumable-recorder. No dependencies, no build step.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/js/"
+  }
+}
