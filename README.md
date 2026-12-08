@@ -1,21 +1,23 @@
 # resumable-recorder
 
-Browser audio recording that does not lose a take. The page saves the audio
-in short pieces on the device, uploads each piece while you are still
-recording, and picks up where it left off after a closed tab, a crash or a
-dropped connection.
+Recording an hour-long interview in a browser usually means keeping the
+whole take in one tab's memory until the user presses stop, so a closed
+laptop lid or a dropped connection loses all of it. resumable-recorder
+saves the audio in short pieces on the device, uploads each piece while you
+are still recording, and picks up where it left off after a closed tab, a
+crash or a dropped connection.
 
 A small FastAPI server stores the pieces, ignores repeats, refuses
 conflicting data, and assembles the finished recording with ffmpeg. The
-browser side is plain HTML, CSS and ES modules: no npm packages and no
-build step.
+browser side is plain HTML, CSS and ES modules, with no npm packages and
+no build step.
 
 ## The problem
 
 The usual way to record audio in a browser is to collect everything
 `MediaRecorder` produces in memory and upload one file when the user presses
 stop. That works for a 30 second clip. For an hour-long interview or
-lecture it fails in ordinary ways:
+lecture, it fails in ordinary ways:
 
 - The laptop lid closes, the machine sleeps, and the tab is discarded.
 - The Wi-Fi drops just as the 300 MB upload starts, or halfway through it.
@@ -38,10 +40,10 @@ the memory of one tab.
    removed from IndexedDB only after the server confirms it.
 
 3. **Idempotent server.** Sending the same bytes for the same index again
-   is a no-op (200). This matters because an upload can succeed on the
-   server while its answer is lost on the way back, so the client cannot
-   tell and sends it again. Different bytes for an index that already exists
-   are refused (409), so nothing is silently overwritten.
+   is a no-op (200). Repeats have to be harmless because an upload can
+   succeed on the server while its answer is lost on the way back, and the
+   client, unable to tell, sends it again. Different bytes for an index that
+   already exists are refused (409), so nothing is silently overwritten.
 
 4. **Resume on the next visit.** When the page loads it looks in IndexedDB
    for pieces that were never confirmed and for sessions that were stopped
@@ -54,29 +56,30 @@ the memory of one tab.
    not), concatenates them in index order, and remuxes the result with
    `ffmpeg -c copy`.
 
-The page shows the recording time, a level meter, how many pieces have
-been recorded, uploaded and are pending, and a clear "Safe to close" state
+The page shows the recording time, a level meter, the number of pieces
+recorded, uploaded and still pending, and a clear "Safe to close" state
 once everything is on the server and assembled.
 
 ### Why concatenating pieces works
 
-The pieces from a timeslice are not separate files. `MediaRecorder`
+The pieces from a timeslice are not separate files: `MediaRecorder`
 produces one continuous stream and cuts it into chunks. Only the first
 chunk holds the container header (for WebM, the EBML header and track
 description; for MP4, the init segment). Every later chunk is the next run
 of clusters or fragments of the same stream, and cannot be played or parsed
 on its own.
 
-So the server does not need to understand the pieces. Writing them back to
-back in index order rebuilds exactly the bytes the recorder produced. That
+That means the server does not need to understand the pieces. Writing them
+back to back in index order rebuilds exactly the bytes the recorder
+produced. That
 stream plays, but it was written live, so it has no total duration and no
 seek index: many players show the length as unknown, and seeking is slow or
 does not work. `ffmpeg -i joined.webm -map 0 -c copy recording.webm`
 rewrites the container with a proper duration and cues. It copies the audio
 packets without re-encoding, so it is fast and lossless.
 
-If ffmpeg is not installed, or it fails, the server keeps the plain
-concatenation so the take is never lost. The finish response says
+If ffmpeg is not installed or fails, the server keeps the plain
+concatenation, so the take is never lost. The finish response says
 `"remuxed": false` in that case.
 
 ### Sequence
@@ -143,7 +146,7 @@ concatenation so the take is never lost. The finish response says
 
 ## Quick start
 
-Requires Python 3.11 or later. ffmpeg is optional but recommended
+You need Python 3.11 or later. ffmpeg is optional but recommended
 (`brew install ffmpeg` or `apt install ffmpeg`).
 
 ```sh
@@ -160,9 +163,10 @@ Recordings are stored in `./recordings`.
 To see the failure handling, stop the server while recording, wait a
 little, then start it again: the status line switches to "Server not
 reachable. Retrying.", the pending count grows, and everything uploads once
-the server is back. Or close the tab mid-recording and open the page again.
+the server is back. You can also close the tab mid-recording and open the
+page again.
 
-The `resumable-recorder` command does the same as uvicorn, with flags:
+The `resumable-recorder` command does the same as uvicorn and accepts flags:
 
 ```sh
 resumable-recorder --port 8000 --data-dir ./recordings --max-piece-mb 25
@@ -179,8 +183,8 @@ resumable-recorder --port 8000 --data-dir ./recordings --max-piece-mb 25
 | `--on-finish` | `RR_ON_FINISH` | none | Command to run after a recording is assembled |
 | | `RR_HOOK_TIMEOUT` | `3600` | Seconds before the on-finish command is stopped |
 
-The piece length is chosen on the page (2 to 60 seconds) and remembered
-per browser. `?timeslice=N` in the URL sets it to N seconds. Shorter pieces
+You choose the piece length on the page (2 to 60 seconds), and each browser
+remembers it. `?timeslice=N` in the URL sets it to N seconds. Shorter pieces
 mean less audio at risk if the tab dies mid-piece, at the cost of more
 requests.
 
@@ -194,7 +198,8 @@ environment. It runs without a shell, in the session directory, after the
 finish response has been sent. Its output goes to `hook.log` in the session
 directory, and its exit status shows up as `hook` in `GET /sessions/{id}`.
 
-This project does not depend on any transcription tool. Two examples:
+This project does not depend on any transcription tool. Here are two
+examples:
 
 ```sh
 # openai-whisper (pip install openai-whisper) reads WebM and MP4 through ffmpeg.
@@ -224,7 +229,7 @@ resolved session directory sits directly inside the data directory.
 
 ### `PUT /sessions/{id}/pieces/{n}`
 
-Store piece `n` (0-based) of session `id`. The body is the raw piece. Send
+Stores piece `n` (0-based) of session `id`. The body is the raw piece. Send
 the recorder's MIME type as `Content-Type`; a missing type or
 `application/octet-stream` is treated as WebM. The first piece creates the
 session.
@@ -247,8 +252,9 @@ session.
 
 ### `GET /sessions/{id}`
 
-What the server has. `missing` lists gaps below the highest index received,
-or below the expected count once a finish has been attempted.
+Returns what the server has for the session. `missing` lists gaps below the
+highest index received, or below the expected count once a finish has been
+attempted.
 
 ```json
 {
@@ -270,13 +276,13 @@ or below the expected count once a finish has been attempted.
 
 ### `GET /sessions`
 
-The most recent sessions (`?limit=`, default 50), newest first, in the
-same shape. The page uses this for its session list.
+Returns the most recent sessions (`?limit=`, default 50), newest first, in
+the same shape. The page uses this for its session list.
 
 ### `POST /sessions/{id}/finish`
 
-Body: `{"expected_pieces": n}`. Checks that pieces `0` to `n-1` are all
-present and nothing beyond them, then assembles the recording.
+The body is `{"expected_pieces": n}`. The server checks that pieces `0` to
+`n-1` are all present and nothing beyond them, then assembles the recording.
 
 - **409 `missing_pieces`** with `missing` (and `extra`, for indexes at or
   above `n`). Nothing is written. Upload the missing pieces and call
@@ -300,9 +306,10 @@ present and nothing beyond them, then assembles the recording.
 
 ### `GET /sessions/{id}/audio`
 
-The assembled recording, with `Content-Type` `audio/webm`, `audio/mp4` or
-`audio/ogg`. Add `?download=1` for `Content-Disposition: attachment`.
-404 until the session is finished.
+Returns the assembled recording, with `Content-Type` `audio/webm`,
+`audio/mp4` or `audio/ogg`. Add `?download=1` for
+`Content-Disposition: attachment`. Returns 404 until the session is
+finished.
 
 ### Storage layout
 
@@ -361,8 +368,8 @@ node --test tests/js/
 ```
 
 - `pytest` covers the server: idempotent PUT, 409 on conflicting bytes,
-  out-of-order pieces assembled in index order, finish with gaps listing
-  them, path traversal, the size limit, the on-finish hook, and the
+  out-of-order pieces assembled in index order, a finish with gaps that
+  lists the missing pieces, path traversal, the size limit, the on-finish hook, and the
   fallback when ffmpeg fails. One test builds a real WebM with ffmpeg the
   way a live recorder writes it (to a pipe, so it has no duration), cuts it
   at arbitrary byte offsets, uploads the pieces out of order and checks
@@ -415,8 +422,8 @@ examples/simulate_upload.py
   tabs uploading the same leftover pieces is harmless, since the server
   ignores repeats.
 - **Safari.** The MP4 path is handled on the server and covered by tests
-  with MP4-typed pieces, but has not yet been checked against a long real
-  Safari recording.
+  with MP4-typed pieces, but it has not yet been checked against a long
+  real Safari recording.
 
 ## License
 
